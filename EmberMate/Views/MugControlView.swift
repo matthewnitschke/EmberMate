@@ -20,7 +20,7 @@ struct MugControlView: View {
     var body: some View {
         VStack {
             HStack(alignment: .center) {
-                Text(emberMug.peripheral?.name ?? "")
+                Text((appState.shouldShowSnowfall ? "☃️ " : "") + (emberMug.peripheral?.name ?? ""))
                     .font(.caption)
                 Spacer()
                 BatteryView(

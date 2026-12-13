@@ -27,6 +27,7 @@
 		1AF9BE722B2E2D35002C930D /* NotificationAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AF9BE712B2E2D35002C930D /* NotificationAdapter.swift */; };
 		1AF9BE762B2E3BCE002C930D /* LaunchAtLogin in Frameworks */ = {isa = PBXBuildFile; productRef = 1AF9BE752B2E3BCE002C930D /* LaunchAtLogin */; };
 		9ACBA62B2E215F9D00D699B7 /* BatteryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ACBA62A2E215F9B00D699B7 /* BatteryView.swift */; };
+		1AEA5B012E9F1A0000A1B2C3 /* SnowfallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AEA5B002E9F1A0000A1B2C3 /* SnowfallView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -52,6 +53,7 @@
 		1AE785402B2A975C00FD31ED /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		1AF9BE712B2E2D35002C930D /* NotificationAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationAdapter.swift; sourceTree = "<group>"; };
 		9ACBA62A2E215F9B00D699B7 /* BatteryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatteryView.swift; sourceTree = "<group>"; };
+		1AEA5B002E9F1A0000A1B2C3 /* SnowfallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnowfallView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -116,6 +118,7 @@
 				1A0489DB2B2022B000426D46 /* ContextMenu.swift */,
 				1A42A7442B269A3900233E50 /* TimerView.swift */,
 				1A86E97B2B32A85A00ED0696 /* IconButton.swift */,
+				1AEA5B002E9F1A0000A1B2C3 /* SnowfallView.swift */,
 			);
 			path = Components;
 			sourceTree = "<group>";
@@ -224,6 +227,7 @@
 				1AE494212B1FE69D0097A4F1 /* MugControlView.swift in Sources */,
 				9ACBA62B2E215F9D00D699B7 /* BatteryView.swift in Sources */,
 				1A86E97C2B32A85A00ED0696 /* IconButton.swift in Sources */,
+				1AEA5B012E9F1A0000A1B2C3 /* SnowfallView.swift in Sources */,
 				1A42A7472B269DC400233E50 /* AppState.swift in Sources */,
 				1AF9BE722B2E2D35002C930D /* NotificationAdapter.swift in Sources */,
 				1A42A7402B267CC400233E50 /* SettingsView.swift in Sources */,

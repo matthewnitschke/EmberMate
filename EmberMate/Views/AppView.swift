@@ -9,6 +9,7 @@ import Foundation
 import SwiftUI
 
 struct AppView: View {
+    @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var bluetoothManager: BluetoothManager
     @Environment(\.openSettings_backport) private var openSettings
 
@@ -18,6 +19,11 @@ struct AppView: View {
             case .connected: MugControlView()
             case .disconnected, .connecting: ConnectMugView()
             case .reConnecting: Text("Device Lost, Searching...").padding()
+            }
+        }
+        .overlay {
+            if appState.shouldShowSnowfall {
+                SnowfallView()
             }
         }
         .contextMenu {
