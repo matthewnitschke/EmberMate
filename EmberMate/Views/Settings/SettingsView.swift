@@ -111,6 +111,14 @@ struct GeneralSettingsView: View {
                     Text("Automatically check for updates")
                 }
             }
+
+            if appState.isDecember {
+                Section {
+                    Toggle(isOn: appState.$christmasModeEnabled) {
+                        Text("Christmas Mode (Falling Snow)")
+                    }
+                }
+            }
         
         }
         .formStyle(.grouped)

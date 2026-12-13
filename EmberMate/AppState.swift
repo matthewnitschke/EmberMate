@@ -45,6 +45,17 @@ class AppState: ObservableObject {
     @Published var availableUpdate: String?
     @Published var selectedSettingsTab: String = "general"
     
+    // Seasonal snowfall. Only shown during December
+    @AppStorage("christmasModeEnabled") var christmasModeEnabled: Bool = true
+
+    var isDecember: Bool {
+        Calendar.current.component(.month, from: Date()) == 12
+    }
+
+    var shouldShowSnowfall: Bool {
+        isDecember && christmasModeEnabled
+    }
+
     @AppStorage("autoCheckForUpdates") var autoCheckForUpdates: Bool = true
     @AppStorage("lastUpdateCheck") private var lastUpdateCheck: Double = 0
     // Only ever holds the single version the user dismissed. Cleared once a newer version is found
