@@ -9,6 +9,7 @@ import Foundation
 import CoreBluetooth
 import Combine
 import SwiftUI
+import UniformTypeIdentifiers
 
 enum LiquidState: Int {
     case standby = 0

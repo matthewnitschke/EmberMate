@@ -275,12 +275,20 @@ struct MugsSettingsView: View {
     @State private var selectedPeripheral: CBPeripheral?
 
     var body: some View {
-        Form {
-            Section {
-                if bluetoothManager.mugs.isEmpty {
-                    Text("No mugs added yet.")
-                        .foregroundStyle(.secondary)
-                } else {
+        VStack(spacing: 0) {
+            Text("Your Mugs")
+                .font(.headline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal)
+                .padding(.top)
+            
+            if bluetoothManager.mugs.isEmpty {
+                Text("No mugs added yet.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+            } else {
+                List {
                     ForEach(bluetoothManager.mugs) { mug in
                         MugSettingsRow(
                             mug: mug,
@@ -293,19 +301,35 @@ struct MugsSettingsView: View {
                             }
                         )
                     }
+                    .onMove { source, destination in
+                        bluetoothManager.reorderMugs(from: source, to: destination)
+                    }
                 }
-            } header: {
-                Text("Your Mugs")
+                .listStyle(.inset)
             }
-
-            Section {
+            
+            Divider()
+                .padding(.vertical)
+            
+            
+            HStack {
+                Text("Add Mug")
+                    .font(.headline)
+                Spacer()
                 if bluetoothManager.discoveredPeripherals.isEmpty {
                     HStack(spacing: 8) {
-                        ProgressView().scaleEffect(0.6).frame(height: 10)
-                        Text("Searching for nearby Ember mugs...")
+                        Text("Searching...")
+                            .font(.caption)
                             .foregroundStyle(.secondary)
+                        ProgressView().scaleEffect(0.6).frame(height: 10)
                     }
-                } else {
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal)
+            
+            VStack(alignment: .leading, spacing: 8) {
+                if !bluetoothManager.discoveredPeripherals.isEmpty {
                     ForEach(bluetoothManager.discoveredPeripherals, id: \.self) { peripheral in
                         HStack {
                             VStack(alignment: .leading) {
@@ -330,13 +354,15 @@ struct MugsSettingsView: View {
                         }
                     }
                 }
-            } header: {
-                Text("Add Mug")
-            } footer: {
+                
                 Text("Put the mug in pairing mode (hold the power button) if it does not appear.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 8)
             }
+            .padding(.horizontal)
+            .padding(.bottom)
         }
-        .formStyle(.grouped)
         .onAppear {
             bluetoothManager.startScanning()
         }
@@ -378,6 +404,12 @@ struct MugSettingsRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
+                Image(systemName: "line.3.horizontal")
+                    .foregroundStyle(.secondary)
+                    .font(.system(size: 10, weight: .regular))
+                    .frame(width: 12, height: 12)
+                    .padding(.top, 9)
+                
                 Button(action: {
                     colorPanelController.show(for: mug)
                 }) {
@@ -387,7 +419,7 @@ struct MugSettingsRow: View {
                         .overlay(Circle().stroke(Color.secondary.opacity(0.4), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
-                .padding(.top, 7)
+                .padding(.top, 9)
                 .help("Change mug color")
 
                 VStack(alignment: .leading, spacing: 2) {

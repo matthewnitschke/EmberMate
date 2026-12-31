@@ -133,6 +133,7 @@ class BluetoothManager: NSObject, ObservableObject {
         mugs.append(mug)
         track(mug: mug)
         knownMugIds = Array(Set(knownMugIds).union([peripheral.identifier]))
+        loadMugOrder()
         connect(mug: mug, peripheral: peripheral)
         startScanning()
     }
@@ -162,6 +163,7 @@ class BluetoothManager: NSObject, ObservableObject {
             newMug.deviceName = peripheral.name ?? ""
             mugs.append(newMug)
             track(mug: newMug)
+            loadMugOrder()
             return newMug
         }()
 
@@ -223,6 +225,39 @@ class BluetoothManager: NSObject, ObservableObject {
         }
     }
 
+    func reorderMugs(from source: IndexSet, to destination: Int) {
+        mugs.move(fromOffsets: source, toOffset: destination)
+        saveMugOrder()
+    }
+    
+    private func saveMugOrder() {
+        let order = mugs.map { $0.id.uuidString }
+        UserDefaults.standard.set(order, forKey: "mugOrder")
+    }
+    
+    private func loadMugOrder() {
+        guard let order = UserDefaults.standard.stringArray(forKey: "mugOrder") else { return }
+        
+        let orderedIds = order.compactMap { UUID(uuidString: $0) }
+        var orderedMugs: [EmberMug] = []
+        
+        // Add mugs in the saved order
+        for id in orderedIds {
+            if let mug = mugs.first(where: { $0.id == id }) {
+                orderedMugs.append(mug)
+            }
+        }
+        
+        // Add any new mugs that weren't in the saved order
+        for mug in mugs {
+            if !orderedMugs.contains(where: { $0.id == mug.id }) {
+                orderedMugs.append(mug)
+            }
+        }
+        
+        mugs = orderedMugs
+    }
+    
     func connectedMugs() -> [EmberMug] {
         mugs.filter { $0.connectionState == .connected }
     }
@@ -257,6 +292,7 @@ extension BluetoothManager: CBCentralManagerDelegate {
                 newMug.deviceName = peripheral.name ?? ""
                 mugs.append(newMug)
                 track(mug: newMug)
+                loadMugOrder()
                 return newMug
             }()
             if let name = peripheral.name, !name.isEmpty, mug.deviceName.isEmpty {
@@ -291,6 +327,7 @@ extension BluetoothManager: CBCentralManagerDelegate {
             newMug.deviceName = peripheral.name ?? ""
             mugs.append(newMug)
             track(mug: newMug)
+            loadMugOrder()
             return newMug
         }()
 
