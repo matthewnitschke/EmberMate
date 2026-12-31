@@ -182,9 +182,6 @@ class BluetoothManager: NSObject, ObservableObject {
         disconnect(mug: mug)
         knownMugIds = knownMugIds.filter { $0 != mug.id }
         UserDefaults.standard.removeObject(forKey: "mugNickname_\(mug.id.uuidString)")
-        if UserDefaults.standard.string(forKey: "primaryMugId") == mug.id.uuidString {
-            UserDefaults.standard.removeObject(forKey: "primaryMugId")
-        }
         mugCancellables.removeValue(forKey: mug.id)
         mugs.removeAll { $0.id == mug.id }
     }

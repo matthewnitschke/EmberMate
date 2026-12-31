@@ -40,14 +40,6 @@ struct AppView: View {
         .onChange(of: bluetoothManager.mugs.map(\.id.uuidString)) { _ in
             syncSelection()
         }
-        .onChange(of: selectedMug?.liquidState == .empty) { _ in
-            // if selected becomes empty, prefer showing a non-empty mug when opening
-            if selectedMug?.liquidState == .empty {
-                if let fallback = firstNonEmptyConnectedMug() {
-                    appState.selectedMugId = fallback.id
-                }
-            }
-        }
     }
 
     private var selectedMug: EmberMug? {
@@ -66,36 +58,15 @@ struct AppView: View {
             return
         }
 
-        // If current selection is valid and meaningful, keep it.
+        // Keep current selection if it still exists (user can switch to any mug regardless of liquid state).
         if let selected = selectedMug {
-            if selected.connectionState == .connected && selected.liquidState != .empty {
-                return
-            }
-        }
-
-        // Prefer primary if connected+non-empty, else any non-empty, else primary, else first.
-        if !appState.primaryMugId.isEmpty,
-           let primary = mugs.first(where: { $0.id.uuidString == appState.primaryMugId }),
-           primary.connectionState == .connected,
-           primary.liquidState != .empty {
-            appState.selectedMugId = primary.id
-            return
-        }
-
-        if let nonEmpty = firstNonEmptyConnectedMug() {
-            appState.selectedMugId = nonEmpty.id
-            return
-        }
-
-        if let selected = selectedMug {
-            // keep existing selection (even if empty/disconnected) as fallback
             appState.selectedMugId = selected.id
             return
         }
 
-        if !appState.primaryMugId.isEmpty,
-           let primary = mugs.first(where: { $0.id.uuidString == appState.primaryMugId }) {
-            appState.selectedMugId = primary.id
+        // No valid selection: prefer any non-empty connected mug, then first.
+        if let nonEmpty = firstNonEmptyConnectedMug() {
+            appState.selectedMugId = nonEmpty.id
             return
         }
 

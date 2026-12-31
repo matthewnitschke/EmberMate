@@ -45,7 +45,6 @@ class AppState: ObservableObject {
     @Published var availableUpdate: String?
     @Published var selectedSettingsTab: String = "general"
     
-    @AppStorage("primaryMugId") var primaryMugId: String = ""
     @Published var selectedMugId: UUID?
 
     @AppStorage("temperatureUnit") private var temperatureUnitRaw: Int = TemperatureUnit.celcius.rawValue
@@ -71,20 +70,6 @@ class AppState: ObservableObject {
             return first.temperatureUnit
         }
         return .celcius
-    }
-
-    func isPrimary(_ mug: EmberMug) -> Bool {
-        primaryMugId == mug.id.uuidString
-    }
-
-    func setPrimary(_ mug: EmberMug) {
-        objectWillChange.send()
-        primaryMugId = mug.id.uuidString
-    }
-
-    func clearPrimary() {
-        objectWillChange.send()
-        primaryMugId = ""
     }
 
     func saveLocalNickname(_ nickname: String, for mug: EmberMug) {

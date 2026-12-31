@@ -35,11 +35,20 @@ struct ember_mateApp: App {
                 
                 if (appState.countdown != nil) {
                     Text(formatCountdown(appState.countdown!))
-                } else if let mug = menuBarMug() {
-                    if mug.liquidState != .empty {
-                        Text(getFormattedTemperature(mug.currentTemp, unit: appState.effectiveTemperatureUnit(from: bluetoothManager.mugs)))
-                    } else if mug.batteryLevel != 100 && mug.isCharging {
-                        Text(getFormattedBatteryLevel(mug.batteryLevel))
+                } else {
+                    let activeMugs = bluetoothManager.mugs.filter {
+                        $0.connectionState == .connected && $0.liquidState != .empty
+                    }
+                    if activeMugs.count > 1 {
+                        let unit = appState.effectiveTemperatureUnit(from: bluetoothManager.mugs)
+                        let temps = activeMugs.map { getFormattedTemperature($0.currentTemp, unit: unit) }
+                        Text(temps.joined(separator: " | "))
+                    } else if let mug = menuBarMug() {
+                        if mug.liquidState != .empty {
+                            Text(getFormattedTemperature(mug.currentTemp, unit: appState.effectiveTemperatureUnit(from: bluetoothManager.mugs)))
+                        } else if mug.batteryLevel != 100 && mug.isCharging {
+                            Text(getFormattedBatteryLevel(mug.batteryLevel))
+                        }
                     }
                 }
             }
@@ -94,27 +103,15 @@ struct ember_mateApp: App {
             }
         }
 
-        // Next: primary mug if it's not empty and connected
-        if !appState.primaryMugId.isEmpty,
-           let primary = mugs.first(where: { $0.id.uuidString == appState.primaryMugId }),
-           primary.connectionState == .connected,
-           primary.liquidState != .empty {
-            return primary
-        }
-
-        // Next: first connected non-empty mug
+        // First connected non-empty mug
         if let nonEmpty = mugs.first(where: { $0.connectionState == .connected && $0.liquidState != .empty }) {
             return nonEmpty
         }
 
-        // Fallbacks: selected, primary, any connected, then any known mug
+        // Fallbacks: selected, any connected, then any known mug
         if let selectedId = appState.selectedMugId,
            let selected = mugs.first(where: { $0.id == selectedId }) {
             return selected
-        }
-        if !appState.primaryMugId.isEmpty,
-           let primary = mugs.first(where: { $0.id.uuidString == appState.primaryMugId }) {
-            return primary
         }
         return mugs.first(where: { $0.connectionState == .connected }) ?? mugs.first
     }

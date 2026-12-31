@@ -284,14 +284,6 @@ struct MugsSettingsView: View {
                     ForEach(bluetoothManager.mugs) { mug in
                         MugSettingsRow(
                             mug: mug,
-                            isPrimary: appState.isPrimary(mug),
-                            onSetPrimary: {
-                                if appState.isPrimary(mug) {
-                                    appState.clearPrimary()
-                                } else {
-                                    appState.setPrimary(mug)
-                                }
-                            },
                             onConnect: { bluetoothManager.connect(mug: mug) },
                             onDisconnect: {
                                 if appState.selectedMugId == mug.id {
@@ -304,8 +296,6 @@ struct MugsSettingsView: View {
                 }
             } header: {
                 Text("Your Mugs")
-            } footer: {
-                Text("Primary mugs take precedence when multiple mugs have liquid in them.")
             }
 
             Section {
@@ -379,8 +369,6 @@ final class MugColorPanelController: NSObject {
 struct MugSettingsRow: View {
     @ObservedObject var mug: EmberMug
     @EnvironmentObject private var appState: AppState
-    let isPrimary: Bool
-    let onSetPrimary: () -> Void
     let onConnect: () -> Void
     let onDisconnect: () -> Void
 
@@ -390,28 +378,17 @@ struct MugSettingsRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
-                VStack(spacing: 6) {
-                    Button(action: onSetPrimary) {
-                        Image(systemName: isPrimary ? "star.fill" : "star")
-                            .font(.system(size: 10, weight: .regular))
-                            .foregroundStyle(isPrimary ? .yellow : .secondary)
-                            .frame(width: 10, height: 10)
-                    }
-                    .buttonStyle(.plain)
-                    .help(isPrimary ? "Unset Primary" : "Set Primary")
-
-                    Button(action: {
-                        colorPanelController.show(for: mug)
-                    }) {
-                        Circle()
-                            .fill(mug.color)
-                            .frame(width: 10, height: 10)
-                            .overlay(Circle().stroke(Color.secondary.opacity(0.4), lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-                    .help("Change mug color")
+                Button(action: {
+                    colorPanelController.show(for: mug)
+                }) {
+                    Circle()
+                        .fill(mug.color)
+                        .frame(width: 10, height: 10)
+                        .overlay(Circle().stroke(Color.secondary.opacity(0.4), lineWidth: 1))
                 }
-                .frame(width: 12)
+                .buttonStyle(.plain)
+                .padding(.top, 7)
+                .help("Change mug color")
 
                 VStack(alignment: .leading, spacing: 2) {
                     TextField("Name", text: $nameDraft)
@@ -469,9 +446,6 @@ struct MugSettingsRow: View {
             base = "Disconnected"
         }
 
-        if isPrimary {
-            return "\(base) - Primary"
-        }
         return base
     }
 }

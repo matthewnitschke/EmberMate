@@ -53,7 +53,6 @@ class EmberMug: NSObject, ObservableObject, Identifiable, CBPeripheralDelegate {
     @Published var color: Color = Color.white
 
     @Published var connectionState: ConnectionState = .disconnected
-    @Published var isPrimary: Bool = false
     @Published var localNickname: String = ""
     @Published var deviceName: String = ""
     @Published var onDeviceName: String?
