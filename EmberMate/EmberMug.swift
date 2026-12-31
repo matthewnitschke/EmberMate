@@ -26,7 +26,24 @@ enum TemperatureUnit: Int {
     case fahrenheit = 1
 }
 
-class EmberMug: NSObject, ObservableObject, CBPeripheralDelegate {
+enum ConnectionState {
+    // there is a mug currently connected
+    case connected
+
+    // we are actively looking for a mug
+    case connecting
+
+    // a mug was previouslly connected, but then
+    // was disconnected and we are searching for it
+    case reConnecting
+
+    // there is no mug connected
+    case disconnected
+}
+
+class EmberMug: NSObject, ObservableObject, Identifiable, CBPeripheralDelegate {
+    let id: UUID
+
     @Published var batteryLevel: Int = 0 // 5 - 100
     @Published var isCharging: Bool = false
     @Published var currentTemp: Double = 0.0
@@ -34,6 +51,15 @@ class EmberMug: NSObject, ObservableObject, CBPeripheralDelegate {
     @Published var liquidState: LiquidState = LiquidState.empty
     @Published var temperatureUnit: TemperatureUnit = TemperatureUnit.celcius
     @Published var color: Color = Color.white
+
+    @Published var connectionState: ConnectionState = .disconnected
+    @Published var isPrimary: Bool = false
+    @Published var localNickname: String = ""
+    @Published var deviceName: String = ""
+    @Published var onDeviceName: String?
+
+    // When true, automatic reconnects (scan rediscovery / wake) should not reconnect until user asks.
+    var userRequestedDisconnect: Bool = false
 
     var peripheral: CBPeripheral?
 
@@ -49,11 +75,20 @@ class EmberMug: NSObject, ObservableObject, CBPeripheralDelegate {
     private var liquidStateCharacteristic: CBCharacteristic?
     private var temperatureUnitCharacteristic: CBCharacteristic?
     private var colorCharacteristic: CBCharacteristic?
+    private var nameCharacteristic: CBCharacteristic?
 
     private var cancellables: Set<AnyCancellable> = []
 
-    override init() {
+    init(id: UUID, peripheral: CBPeripheral? = nil) {
+        self.id = id
+        self.peripheral = peripheral
+        self.deviceName = peripheral?.name ?? ""
+        self.localNickname = UserDefaults.standard.string(forKey: "mugNickname_\(id.uuidString)") ?? ""
         super.init()
+
+        if let peripheral = peripheral {
+            peripheral.delegate = self
+        }
 
         self.$temperatureUnit
             .sink { newData in
@@ -103,21 +138,43 @@ class EmberMug: NSObject, ObservableObject, CBPeripheralDelegate {
         let byte2 = UInt8((uintVal >> 8) & 0xFF)
 
         let data = Data([byte1, byte2])
-        peripheral?.writeValue(data, for: targetTempCharacteristic!, type: .withResponse)
+        guard let targetTempCharacteristic else { return }
+        peripheral?.writeValue(data, for: targetTempCharacteristic, type: .withResponse)
     }
 
     func setTemperatureUnit(_ unit: TemperatureUnit) {
+        guard let temperatureUnitCharacteristic else { return }
         let data = Data([UInt8(unit.rawValue)])
-        peripheral?.writeValue(data, for: temperatureUnitCharacteristic!, type: .withResponse)
+        peripheral?.writeValue(data, for: temperatureUnitCharacteristic, type: .withResponse)
     }
     
     func setColor(_ color: Color) {
+        guard let colorCharacteristic else { return }
         let parts = NSColor(color).cgColor.components!
         let red = UInt8(parts[0] * 255)
         let green = UInt8(parts[1] * 255)
         let blue = UInt8(parts[2] * 255)
         let alpha = UInt8(parts[3] * 255)
-        peripheral?.writeValue(Data([red, green, blue, alpha]), for: colorCharacteristic!, type: .withResponse)
+        peripheral?.writeValue(Data([red, green, blue, alpha]), for: colorCharacteristic, type: .withResponse)
+    }
+
+    func setMugName(_ name: String) {
+        let trimmed = String(name.prefix(16))
+        localNickname = trimmed
+        deviceName = trimmed
+        guard let nameCharacteristic, let data = trimmed.data(using: .utf8) else { return }
+        peripheral?.writeValue(data, for: nameCharacteristic, type: .withResponse)
+    }
+
+    var displayName: String {
+        if !localNickname.isEmpty { return localNickname }
+        if let onDeviceName, !onDeviceName.isEmpty { return onDeviceName }
+        if !deviceName.isEmpty { return deviceName }
+        return "Ember Mug"
+    }
+
+    var supportsOnDeviceName: Bool {
+        nameCharacteristic != nil
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
@@ -136,6 +193,8 @@ class EmberMug: NSObject, ObservableObject, CBPeripheralDelegate {
         for characteristic: CBCharacteristic in service.characteristics! {
 
             switch characteristic.uuid {
+            case CBUUID(string: "fc540001-236c-4c94-8fa9-944a3e5353fa"):
+                nameCharacteristic = characteristic
             case CBUUID(string: "fc540003-236c-4c94-8fa9-944a3e5353fa"):
                 targetTempCharacteristic = characteristic
             case CBUUID(string: "fc540002-236c-4c94-8fa9-944a3e5353fa"):
@@ -189,21 +248,29 @@ class EmberMug: NSObject, ObservableObject, CBPeripheralDelegate {
                 let blue = Double(data[2])
                 let alpha = Double(data[3])
                 color = Color(red: red/255, green: green/255, blue: blue/255, opacity: alpha/255)
+            } else if (characteristic == nameCharacteristic) {
+                let name = String(data: data, encoding: .utf8)?
+                    .trimmingCharacters(in: .controlCharacters.union(.whitespacesAndNewlines)) ?? ""
+                onDeviceName = name
+                // only adopt on-device name when we don't have a local nickname
+                if localNickname.isEmpty && !name.isEmpty {
+                    deviceName = name
+                }
             } else if (characteristic.uuid == CBUUID(string: "fc540012-236c-4c94-8fa9-944a3e5353fa")) {
                 let state = Int(data[0])
 
                 if (state == 1) {
-                    peripheral.readValue(for: batteryCharacteristic!)
+                    if let batteryCharacteristic { peripheral.readValue(for: batteryCharacteristic) }
                 } else if (state == 2) {
                     isCharging = true
                 } else if (state == 3) {
                     isCharging = false
                 } else if (state == 4) {
-                    peripheral.readValue(for: targetTempCharacteristic!)
+                    if let targetTempCharacteristic { peripheral.readValue(for: targetTempCharacteristic) }
                 } else if (state == 5) {
-                    peripheral.readValue(for: currentTempCharacteristic!)
+                    if let currentTempCharacteristic { peripheral.readValue(for: currentTempCharacteristic) }
                 } else if (state == 8) {
-                    peripheral.readValue(for: liquidStateCharacteristic!)
+                    if let liquidStateCharacteristic { peripheral.readValue(for: liquidStateCharacteristic) }
                 }
             }
         }

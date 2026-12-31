@@ -7,12 +7,9 @@
 
 import Foundation
 import SwiftUI
-import AppKit
-import UserNotifications
 
 struct TemperatureInput: View {
-    @EnvironmentObject private var emberMug: EmberMug
-    
+    var temperatureUnit: TemperatureUnit
     @Binding var value: Double
 
     var body: some View {
@@ -20,7 +17,7 @@ struct TemperatureInput: View {
             "Temperature",
             text: Binding(
                 get: {
-                    if emberMug.temperatureUnit == .celcius {
+                    if temperatureUnit == .celcius {
                         String(format: "%.0f", value)
                     } else {
                         String(format: "%.0f", (value * 9/5) + 32)
@@ -28,7 +25,7 @@ struct TemperatureInput: View {
                 },
                 set: {
                     guard let doubleValue = Double($0) else { return }
-                    if emberMug.temperatureUnit == .celcius {
+                    if temperatureUnit == .celcius {
                         value = doubleValue
                     } else {
                         value = (doubleValue - 32) * 5/9

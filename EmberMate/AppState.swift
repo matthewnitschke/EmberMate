@@ -45,6 +45,37 @@ class AppState: ObservableObject {
     @Published var availableUpdate: String?
     @Published var selectedSettingsTab: String = "general"
     
+    @AppStorage("primaryMugId") var primaryMugId: String = ""
+    @Published var selectedMugId: UUID?
+
+    func isPrimary(_ mug: EmberMug) -> Bool {
+        primaryMugId == mug.id.uuidString
+    }
+
+    func setPrimary(_ mug: EmberMug) {
+        objectWillChange.send()
+        primaryMugId = mug.id.uuidString
+    }
+
+    func clearPrimary() {
+        objectWillChange.send()
+        primaryMugId = ""
+    }
+
+    func saveLocalNickname(_ nickname: String, for mug: EmberMug) {
+        let trimmed = String(nickname.prefix(16))
+        let key = "mugNickname_\(mug.id.uuidString)"
+        if trimmed.isEmpty {
+            UserDefaults.standard.removeObject(forKey: key)
+        } else {
+            UserDefaults.standard.set(trimmed, forKey: key)
+        }
+        mug.localNickname = trimmed
+        if !trimmed.isEmpty {
+            mug.deviceName = trimmed
+        }
+    }
+
     // Seasonal snowfall. Only shown during December
     @AppStorage("christmasModeEnabled") var christmasModeEnabled: Bool = true
 

@@ -9,27 +9,24 @@ import SwiftUI
 
 @main
 struct ember_mateApp: App {
-    @ObservedObject private var emberMug: EmberMug
     @ObservedObject private var bluetoothManager: BluetoothManager
     @ObservedObject private var appState: AppState
 
     private var notificationAdapter: NotificationAdapter
 
     init() {
-        let mug = EmberMug()
-        self.emberMug = mug
-        bluetoothManager = BluetoothManager(emberMug: mug)
+        let manager = BluetoothManager()
+        self.bluetoothManager = manager
 
         let state = AppState()
         self.appState = state
 
-        self.notificationAdapter = NotificationAdapter(appState: state, emberMug: mug)
+        self.notificationAdapter = NotificationAdapter(appState: state, bluetoothManager: manager)
     }
 
     var body: some Scene {
         MenuBarExtra() {
             AppView()
-                .environmentObject(emberMug)
                 .environmentObject(appState)
                 .environmentObject(bluetoothManager)
         } label: {
@@ -38,18 +35,19 @@ struct ember_mateApp: App {
                 
                 if (appState.countdown != nil) {
                     Text(formatCountdown(appState.countdown!))
-                } else if (bluetoothManager.state == .connected && emberMug.liquidState != .empty) {
-                    Text(getFormattedTemperature(emberMug.currentTemp, unit: emberMug.temperatureUnit))
-                } else if (bluetoothManager.state == .connected && emberMug.liquidState == .empty && emberMug.batteryLevel != 100 && emberMug.isCharging) {
-                    Text(getFormattedBatteryLevel(emberMug.batteryLevel))
+                } else if let mug = menuBarMug() {
+                    if mug.liquidState != .empty {
+                        Text(getFormattedTemperature(mug.currentTemp, unit: mug.temperatureUnit))
+                    } else if mug.batteryLevel != 100 && mug.isCharging {
+                        Text(getFormattedBatteryLevel(mug.batteryLevel))
+                    }
                 }
             }
         }.menuBarExtraStyle(.window)
 
         Settings {
             SettingsView()
-                .frame(width: 400, height: 510)
-                .environmentObject(emberMug)
+                .frame(width: 430, height: 560)
                 .environmentObject(appState)
                 .environmentObject(bluetoothManager)
             
@@ -60,15 +58,20 @@ struct ember_mateApp: App {
         if (appState.countdown != nil) {
             return "clock.fill"
         }
-        
-        if (bluetoothManager.state == .reConnecting || bluetoothManager.state == .disconnected) {
+
+        let mug = menuBarMug()
+        guard let mug else {
+            return "mug"
+        }
+
+        if (mug.connectionState == .reConnecting || mug.connectionState == .disconnected) {
             // "empty" state for a reconnecting mug
             // ideally this would be a mug with a slash in it
             // but I dont want to create a custom icon
             return "mug"
         }
 
-        if (emberMug.liquidState == .empty) {
+        if (mug.liquidState == .empty) {
             return "mug"
         }
 
@@ -77,6 +80,43 @@ struct ember_mateApp: App {
         }
 
         return "mug.fill"
+    }
+
+    private func menuBarMug() -> EmberMug? {
+        let mugs = bluetoothManager.mugs
+        if mugs.isEmpty { return nil }
+
+        // Prefer user-selected mug if it's meaningful to show (connected and not empty)
+        if let selectedId = appState.selectedMugId,
+           let selected = mugs.first(where: { $0.id == selectedId }) {
+            if selected.connectionState == .connected && selected.liquidState != .empty {
+                return selected
+            }
+        }
+
+        // Next: primary mug if it's not empty and connected
+        if !appState.primaryMugId.isEmpty,
+           let primary = mugs.first(where: { $0.id.uuidString == appState.primaryMugId }),
+           primary.connectionState == .connected,
+           primary.liquidState != .empty {
+            return primary
+        }
+
+        // Next: first connected non-empty mug
+        if let nonEmpty = mugs.first(where: { $0.connectionState == .connected && $0.liquidState != .empty }) {
+            return nonEmpty
+        }
+
+        // Fallbacks: selected, primary, any connected, then any known mug
+        if let selectedId = appState.selectedMugId,
+           let selected = mugs.first(where: { $0.id == selectedId }) {
+            return selected
+        }
+        if !appState.primaryMugId.isEmpty,
+           let primary = mugs.first(where: { $0.id.uuidString == appState.primaryMugId }) {
+            return primary
+        }
+        return mugs.first(where: { $0.connectionState == .connected }) ?? mugs.first
     }
     
     func formatCountdown(_ countdown: Int) -> String {

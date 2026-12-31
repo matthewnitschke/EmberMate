@@ -15,14 +15,15 @@ struct ConnectMugView: View {
 
     var body: some View {
         VStack {
-            Text("Connect a Device")
+            Text(bluetoothManager.mugs.isEmpty ? "Connect a Device" : "Add a Mug")
                 .fontWeight(.medium)
                 .font(.largeTitle)
 
-            SelectDeviceView()
+            SelectDeviceView(selectedMug: $selectedMug)
 
             Text("Press and hold the power button on the mug to enter connection mode")
                 .font(.caption).italic()
+                .multilineTextAlignment(.center)
         }.padding(20).frame(width: 350)
         .background(LinearGradient(
             colors: [getColor(234, 182, 125), getColor(186, 102, 56)],
@@ -35,15 +36,15 @@ struct ConnectMugView: View {
 
 struct SelectDeviceView: View {
     @EnvironmentObject private var bluetoothManager: BluetoothManager
-    @State private var selectedMug: CBPeripheral?
+    @Binding var selectedMug: CBPeripheral?
 
     var body: some View {
         HStack {
-            ForEach(bluetoothManager.peripherals, id: \.self) { peripheral in
+            ForEach(bluetoothManager.discoveredPeripherals, id: \.self) { peripheral in
                 Button(action: {
                     if selectedMug == nil {
                         selectedMug = peripheral
-                        bluetoothManager.connect(peripheral: selectedMug!)
+                        bluetoothManager.addMug(peripheral: peripheral)
                     }
                 }) {
                     VStack {
@@ -60,6 +61,8 @@ struct SelectDeviceView: View {
 
                         Text(peripheral.name ?? "Unknown Device")
                             .font(.caption)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.center)
                     }
                     .padding(10)
                     .frame(width: 90, height: 90)
