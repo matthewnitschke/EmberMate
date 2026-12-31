@@ -327,6 +327,7 @@ struct MugsSettingsView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal)
+            .padding(.bottom)
             
             VStack(alignment: .leading, spacing: 8) {
                 if !bluetoothManager.discoveredPeripherals.isEmpty {
