@@ -37,7 +37,7 @@ struct ember_mateApp: App {
                     Text(formatCountdown(appState.countdown!))
                 } else if let mug = menuBarMug() {
                     if mug.liquidState != .empty {
-                        Text(getFormattedTemperature(mug.currentTemp, unit: mug.temperatureUnit))
+                        Text(getFormattedTemperature(mug.currentTemp, unit: appState.effectiveTemperatureUnit(from: bluetoothManager.mugs)))
                     } else if mug.batteryLevel != 100 && mug.isCharging {
                         Text(getFormattedBatteryLevel(mug.batteryLevel))
                     }

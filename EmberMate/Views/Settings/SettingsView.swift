@@ -36,11 +36,22 @@ struct SettingsView: View {
 
 struct GeneralSettingsView: View {
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var bluetoothManager: BluetoothManager
     
     @Environment(\.openURL) var openURL
     
     var body: some View {
         Form {
+            Section {
+                Picker("Temperature Unit", selection: Binding(
+                    get: { appState.effectiveTemperatureUnit(from: bluetoothManager.mugs) },
+                    set: { appState.temperatureUnit = $0 }
+                )) {
+                    Text("℉").tag(TemperatureUnit.fahrenheit)
+                    Text("℃").tag(TemperatureUnit.celcius)
+                }
+            }
+
             Section {
                 if appState.notificationsDisabled {
                     LabeledContent {
@@ -102,11 +113,7 @@ struct PresetsSettingsView: View {
     @EnvironmentObject private var bluetoothManager: BluetoothManager
 
     private var displayUnit: TemperatureUnit {
-        if let selectedId = appState.selectedMugId,
-           let mug = bluetoothManager.mugs.first(where: { $0.id == selectedId }) {
-            return mug.temperatureUnit
-        }
-        return bluetoothManager.mugs.first?.temperatureUnit ?? .celcius
+        appState.effectiveTemperatureUnit(from: bluetoothManager.mugs)
     }
 
     var body: some View {
@@ -344,6 +351,29 @@ struct MugsSettingsView: View {
     }
 }
 
+final class MugColorPanelController: NSObject {
+    weak var mug: EmberMug?
+
+    func show(for mug: EmberMug) {
+        self.mug = mug
+        let panel = NSColorPanel.shared
+        panel.setTarget(self)
+        panel.setAction(#selector(colorChanged(_:)))
+        panel.isContinuous = true
+        panel.showsAlpha = false
+        panel.color = NSColor(mug.color)
+        panel.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc func colorChanged(_ sender: NSColorPanel) {
+        guard let mug else { return }
+        let newColor = Color(nsColor: sender.color)
+        mug.color = newColor
+        mug.setColor(newColor)
+    }
+}
+
 struct MugSettingsRow: View {
     @ObservedObject var mug: EmberMug
     @EnvironmentObject private var appState: AppState
@@ -353,14 +383,22 @@ struct MugSettingsRow: View {
     let onDisconnect: () -> Void
 
     @State private var nameDraft: String = ""
+    @State private var colorPanelController = MugColorPanelController()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Circle()
-                    .fill(mug.color)
-                    .frame(width: 10, height: 10)
-                    .overlay(Circle().stroke(Color.secondary.opacity(0.4), lineWidth: 1))
+                Button(action: {
+                    colorPanelController.show(for: mug)
+                }) {
+                    Circle()
+                        .fill(mug.color)
+                        .frame(width: 10, height: 10)
+                        .overlay(Circle().stroke(Color.secondary.opacity(0.4), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .help("Change mug color")
+
                 VStack(alignment: .leading, spacing: 2) {
                     TextField("Name", text: $nameDraft)
                         .labelsHidden()
@@ -378,22 +416,6 @@ struct MugSettingsRow: View {
             }
 
             HStack {
-                Picker("Temperature Unit", selection: Binding(
-                    get: { mug.temperatureUnit },
-                    set: { mug.setTemperatureUnit($0) }
-                )) {
-                    Text("℉").tag(TemperatureUnit.fahrenheit)
-                    Text("℃").tag(TemperatureUnit.celcius)
-                }
-                .labelsHidden()
-                .frame(width: 80)
-
-                ColorPicker("LED Color", selection: Binding(
-                    get: { mug.color },
-                    set: { mug.color = $0; mug.setColor($0) }
-                ))
-                .labelsHidden()
-
                 Spacer()
 
                 Button(isPrimary ? "Unset Primary" : "Set Primary", action: onSetPrimary)

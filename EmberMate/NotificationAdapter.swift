@@ -82,7 +82,7 @@ class NotificationAdapter {
 
         let content = UNMutableNotificationContent()
         content.title = "Target Temperature Reached"
-        content.subtitle = "\(mug.displayName) is now \(getFormattedTemperature(mug.targetTemp, unit: mug.temperatureUnit))"
+        content.subtitle = "\(mug.displayName) is now \(getFormattedTemperature(mug.targetTemp, unit: appState.effectiveTemperatureUnit(from: bluetoothManager.mugs)))"
         content.sound = UNNotificationSound.default
         content.userInfo = ["icon": "AppIcon"]
 

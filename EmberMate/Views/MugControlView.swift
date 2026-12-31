@@ -96,10 +96,10 @@ struct MugControlView: View {
                         Text(
                             mug.liquidState == LiquidState.empty
                                 ? "Empty"
-                                : getFormattedTemperature(mug.currentTemp, unit: mug.temperatureUnit)
+                                : getFormattedTemperature(mug.currentTemp, unit: appState.effectiveTemperatureUnit(from: bluetoothManager.mugs))
                         ).font(.largeTitle)
 
-                        Text("Target: \(getFormattedTemperature(mug.targetTemp, unit: mug.temperatureUnit))")
+                        Text("Target: \(getFormattedTemperature(mug.targetTemp, unit: appState.effectiveTemperatureUnit(from: bluetoothManager.mugs)))")
                     }
                 }
 
@@ -119,7 +119,7 @@ struct MugControlView: View {
                 ForEach(appState.presets, id: \.id) { preset in
                     TemperaturePresetButton(
                         preset: preset,
-                        temperatureUnit: mug.temperatureUnit,
+                        temperatureUnit: appState.effectiveTemperatureUnit(from: bluetoothManager.mugs),
                         isSelected: appState.selectedPreset?.id == preset.id,
                         onSelect: {
                             appState.selectedPreset = preset

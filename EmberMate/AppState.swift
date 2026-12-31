@@ -48,6 +48,31 @@ class AppState: ObservableObject {
     @AppStorage("primaryMugId") var primaryMugId: String = ""
     @Published var selectedMugId: UUID?
 
+    @AppStorage("temperatureUnit") private var temperatureUnitRaw: Int = TemperatureUnit.celcius.rawValue
+    @AppStorage("hasTemperatureUnitSetting") private var hasTemperatureUnitSetting: Bool = false
+
+    var temperatureUnit: TemperatureUnit {
+        get { TemperatureUnit(rawValue: temperatureUnitRaw) ?? .celcius }
+        set {
+            objectWillChange.send()
+            temperatureUnitRaw = newValue.rawValue
+            hasTemperatureUnitSetting = true
+        }
+    }
+
+    func effectiveTemperatureUnit(from mugs: [EmberMug]) -> TemperatureUnit {
+        if hasTemperatureUnitSetting {
+            return temperatureUnit
+        }
+        if let firstConnected = mugs.first(where: { $0.connectionState == .connected }) {
+            return firstConnected.temperatureUnit
+        }
+        if let first = mugs.first {
+            return first.temperatureUnit
+        }
+        return .celcius
+    }
+
     func isPrimary(_ mug: EmberMug) -> Bool {
         primaryMugId == mug.id.uuidString
     }
