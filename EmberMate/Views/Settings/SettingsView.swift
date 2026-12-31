@@ -304,6 +304,8 @@ struct MugsSettingsView: View {
                 }
             } header: {
                 Text("Your Mugs")
+            } footer: {
+                Text("Primary mugs take precedence when multiple mugs have liquid in them.")
             }
 
             Section {
@@ -387,17 +389,29 @@ struct MugSettingsRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Button(action: {
-                    colorPanelController.show(for: mug)
-                }) {
-                    Circle()
-                        .fill(mug.color)
-                        .frame(width: 10, height: 10)
-                        .overlay(Circle().stroke(Color.secondary.opacity(0.4), lineWidth: 1))
+            HStack(alignment: .top) {
+                VStack(spacing: 6) {
+                    Button(action: onSetPrimary) {
+                        Image(systemName: isPrimary ? "star.fill" : "star")
+                            .font(.system(size: 10, weight: .regular))
+                            .foregroundStyle(isPrimary ? .yellow : .secondary)
+                            .frame(width: 10, height: 10)
+                    }
+                    .buttonStyle(.plain)
+                    .help(isPrimary ? "Unset Primary" : "Set Primary")
+
+                    Button(action: {
+                        colorPanelController.show(for: mug)
+                    }) {
+                        Circle()
+                            .fill(mug.color)
+                            .frame(width: 10, height: 10)
+                            .overlay(Circle().stroke(Color.secondary.opacity(0.4), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Change mug color")
                 }
-                .buttonStyle(.plain)
-                .help("Change mug color")
+                .frame(width: 12)
 
                 VStack(alignment: .leading, spacing: 2) {
                     TextField("Name", text: $nameDraft)
@@ -413,12 +427,6 @@ struct MugSettingsRow: View {
                 } else {
                     Button("Connect", action: onConnect)
                 }
-            }
-
-            HStack {
-                Spacer()
-
-                Button(isPrimary ? "Unset Primary" : "Set Primary", action: onSetPrimary)
             }
             .disabled(mug.connectionState != .connected && mug.connectionState != .disconnected && mug.connectionState != .reConnecting && mug.connectionState != .connecting)
         }

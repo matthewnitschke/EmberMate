@@ -21,38 +21,47 @@ struct MugControlView: View {
     var body: some View {
         VStack {
             HStack(alignment: .center) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(bluetoothManager.mugs) { m in
-                            let isSelected = appState.selectedMugId == m.id
-                            Button(action: { appState.selectedMugId = m.id }) {
-                                HStack(spacing: 5) {
-                                    Circle()
-                                        .fill(m.color)
-                                        .frame(width: 7, height: 7)
-                                        .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 1))
-                                    Text(((appState.shouldShowSnowfall && m.id == mug.id) ? "☃️ " : "") + m.displayName)
-                                        .font(.caption)
-                                        .lineLimit(1)
-                                    if m.connectionState != .connected {
-                                        Image(systemName: "wifi.slash")
-                                            .font(.system(size: 8))
-                                            .foregroundStyle(.secondary)
+                if bluetoothManager.mugs.count == 1, let m = bluetoothManager.mugs.first {
+                    HStack(spacing: 5) {
+                        Text((appState.shouldShowSnowfall ? "☃️ " : "") + m.displayName)
+                            .font(.caption)
+                            .lineLimit(1)
+                        if m.connectionState != .connected {
+                            Image(systemName: "wifi.slash")
+                                .font(.system(size: 8))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(bluetoothManager.mugs) { m in
+                                let isSelected = appState.selectedMugId == m.id
+                                Button(action: { appState.selectedMugId = m.id }) {
+                                    HStack(spacing: 5) {
+                                        Text(((appState.shouldShowSnowfall && m.id == mug.id) ? "☃️ " : "") + m.displayName)
+                                            .font(.caption)
+                                            .lineLimit(1)
+                                        if m.connectionState != .connected {
+                                            Image(systemName: "wifi.slash")
+                                                .font(.system(size: 8))
+                                                .foregroundStyle(.secondary)
+                                        }
                                     }
+                                    .font(.caption)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 6)
+                                            .fill(isSelected ? Color.black.opacity(0.35) : Color.black.opacity(0.12))
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 6)
+                                            .stroke(Color.white.opacity(isSelected ? 0.25 : 0.0), lineWidth: 1)
+                                    )
                                 }
-                                .font(.caption)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 6)
-                                        .fill(isSelected ? Color.black.opacity(0.35) : Color.black.opacity(0.12))
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 6)
-                                        .stroke(Color.white.opacity(isSelected ? 0.25 : 0.0), lineWidth: 1)
-                                )
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                 }
