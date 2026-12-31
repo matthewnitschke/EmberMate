@@ -266,7 +266,6 @@ struct MugsSettingsView: View {
     @EnvironmentObject private var bluetoothManager: BluetoothManager
 
     @State private var selectedPeripheral: CBPeripheral?
-    @State private var editingName: [UUID: String] = [:]
 
     var body: some View {
         Form {
@@ -279,10 +278,6 @@ struct MugsSettingsView: View {
                         MugSettingsRow(
                             mug: mug,
                             isPrimary: appState.isPrimary(mug),
-                            nicknameDraft: Binding(
-                                get: { editingName[mug.id] ?? (mug.localNickname.isEmpty ? (mug.onDeviceName ?? mug.deviceName) : mug.localNickname) },
-                                set: { editingName[mug.id] = $0 }
-                            ),
                             onSetPrimary: {
                                 if appState.isPrimary(mug) {
                                     appState.clearPrimary()
@@ -290,14 +285,8 @@ struct MugsSettingsView: View {
                                     appState.setPrimary(mug)
                                 }
                             },
-                            onSaveName: {
-                                let draft = editingName[mug.id] ?? ""
-                                appState.saveLocalNickname(draft, for: mug)
-                                mug.setMugName(draft)
-                            },
                             onConnect: { bluetoothManager.connect(mug: mug) },
-                            onDisconnect: { bluetoothManager.disconnect(mug: mug) },
-                            onForget: {
+                            onDisconnect: {
                                 if appState.selectedMugId == mug.id {
                                     appState.selectedMugId = nil
                                 }
@@ -308,8 +297,6 @@ struct MugsSettingsView: View {
                 }
             } header: {
                 Text("Your Mugs")
-            } footer: {
-                Text("Nicknames are stored on-device when supported. For mugs that don't support renaming, the nickname is stored locally on this Mac.")
             }
 
             Section {
@@ -359,13 +346,13 @@ struct MugsSettingsView: View {
 
 struct MugSettingsRow: View {
     @ObservedObject var mug: EmberMug
+    @EnvironmentObject private var appState: AppState
     let isPrimary: Bool
-    @Binding var nicknameDraft: String
     let onSetPrimary: () -> Void
-    let onSaveName: () -> Void
     let onConnect: () -> Void
     let onDisconnect: () -> Void
-    let onForget: () -> Void
+
+    @State private var nameDraft: String = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -375,18 +362,9 @@ struct MugSettingsRow: View {
                     .frame(width: 10, height: 10)
                     .overlay(Circle().stroke(Color.secondary.opacity(0.4), lineWidth: 1))
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(mug.displayName)
-                            .fontWeight(.medium)
-                        if isPrimary {
-                            Text("Primary")
-                                .font(.caption2)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(Color.secondary.opacity(0.15))
-                                .cornerRadius(4)
-                        }
-                    }
+                    TextField("Name", text: $nameDraft)
+                        .labelsHidden()
+                        .onSubmit { saveName() }
                     Text(statusText)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -397,12 +375,6 @@ struct MugSettingsRow: View {
                 } else {
                     Button("Connect", action: onConnect)
                 }
-            }
-
-            HStack(spacing: 8) {
-                TextField("Nickname", text: $nicknameDraft)
-                    .textFieldStyle(.roundedBorder)
-                Button("Save Name", action: onSaveName)
             }
 
             HStack {
@@ -425,23 +397,51 @@ struct MugSettingsRow: View {
                 Spacer()
 
                 Button(isPrimary ? "Unset Primary" : "Set Primary", action: onSetPrimary)
-                Button("Remove", role: .destructive, action: onForget)
             }
             .disabled(mug.connectionState != .connected && mug.connectionState != .disconnected && mug.connectionState != .reConnecting && mug.connectionState != .connecting)
         }
         .padding(.vertical, 4)
+        .onAppear { nameDraft = currentName() }
+        .onChange(of: mug.id) { _ in nameDraft = currentName() }
+        .onChange(of: mug.onDeviceName) { _ in
+            // Only auto-update draft if user hasn't typed a custom local nickname.
+            if mug.localNickname.isEmpty {
+                nameDraft = currentName()
+            }
+        }
+        .onDisappear { saveName() }
+    }
+
+    private func currentName() -> String {
+        if !mug.localNickname.isEmpty { return mug.localNickname }
+        return mug.onDeviceName ?? mug.deviceName
+    }
+
+    private func saveName() {
+        let trimmed = nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let current = currentName().trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed != current else { return }
+        appState.saveLocalNickname(trimmed, for: mug)
+        mug.setMugName(trimmed)
+        nameDraft = trimmed
     }
 
     private var statusText: String {
+        let base: String
         switch mug.connectionState {
         case .connected:
-            return mug.supportsOnDeviceName ? "Connected" : "Connected (nickname stored locally if unsupported on-device)"
+            base = "Connected"
         case .connecting:
-            return "Connecting..."
+            base = "Connecting..."
         case .reConnecting:
-            return "Reconnecting..."
+            base = "Reconnecting..."
         case .disconnected:
-            return "Disconnected"
+            base = "Disconnected"
         }
+
+        if isPrimary {
+            return "\(base) - Primary"
+        }
+        return base
     }
 }

@@ -24,6 +24,7 @@ struct MugControlView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(bluetoothManager.mugs) { m in
+                            let isSelected = appState.selectedMugId == m.id
                             Button(action: { appState.selectedMugId = m.id }) {
                                 HStack(spacing: 5) {
                                     Circle()
@@ -44,11 +45,11 @@ struct MugControlView: View {
                                 .padding(.vertical, 4)
                                 .background(
                                     RoundedRectangle(cornerRadius: 6)
-                                        .fill(appState.selectedMugId == m.id ? Color.black.opacity(0.35) : Color.black.opacity(0.12))
+                                        .fill(isSelected ? Color.black.opacity(0.35) : Color.black.opacity(0.12))
                                 )
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 6)
-                                        .stroke(Color.white.opacity(appState.selectedMugId == m.id ? 0.25 : 0.0), lineWidth: 1)
+                                        .stroke(Color.white.opacity(isSelected ? 0.25 : 0.0), lineWidth: 1)
                                 )
                             }
                             .buttonStyle(.plain)

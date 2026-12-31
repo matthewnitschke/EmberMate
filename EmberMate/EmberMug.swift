@@ -161,8 +161,12 @@ class EmberMug: NSObject, ObservableObject, Identifiable, CBPeripheralDelegate {
     func setMugName(_ name: String) {
         let trimmed = String(name.prefix(16))
         localNickname = trimmed
-        deviceName = trimmed
-        guard let nameCharacteristic, let data = trimmed.data(using: .utf8) else { return }
+        if !trimmed.isEmpty {
+            deviceName = trimmed
+        } else {
+            deviceName = onDeviceName ?? peripheral?.name ?? ""
+        }
+        guard !trimmed.isEmpty, let nameCharacteristic, let data = trimmed.data(using: .utf8) else { return }
         peripheral?.writeValue(data, for: nameCharacteristic, type: .withResponse)
     }
 

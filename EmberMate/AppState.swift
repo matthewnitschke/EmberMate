@@ -67,11 +67,17 @@ class AppState: ObservableObject {
         let key = "mugNickname_\(mug.id.uuidString)"
         if trimmed.isEmpty {
             UserDefaults.standard.removeObject(forKey: key)
+            mug.localNickname = ""
+            if let onDeviceName = mug.onDeviceName, !onDeviceName.isEmpty {
+                mug.deviceName = onDeviceName
+            } else if let peripheralName = mug.peripheral?.name, !peripheralName.isEmpty {
+                mug.deviceName = peripheralName
+            } else {
+                mug.deviceName = "Ember Mug"
+            }
         } else {
             UserDefaults.standard.set(trimmed, forKey: key)
-        }
-        mug.localNickname = trimmed
-        if !trimmed.isEmpty {
+            mug.localNickname = trimmed
             mug.deviceName = trimmed
         }
     }
