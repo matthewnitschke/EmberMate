@@ -10,8 +10,9 @@ import SwiftUI
 import UserNotifications
 
 struct MugControlView: View {
-    @EnvironmentObject private var emberMug: EmberMug
+    @ObservedObject var mug: EmberMug
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var bluetoothManager: BluetoothManager
     
     @Environment(\.openSettings_backport) private var openSettings
     @Environment(\.openURL) private var openURL
@@ -20,13 +21,57 @@ struct MugControlView: View {
     var body: some View {
         VStack {
             HStack(alignment: .center) {
-                Text((appState.shouldShowSnowfall ? "☃️ " : "") + (emberMug.peripheral?.name ?? ""))
-                    .font(.caption)
-                Spacer()
+                if bluetoothManager.mugs.count == 1, let m = bluetoothManager.mugs.first {
+                    HStack(spacing: 5) {
+                        Text((appState.shouldShowSnowfall ? "☃️ " : "") + m.displayName)
+                            .font(.caption)
+                            .lineLimit(1)
+                        if m.connectionState != .connected {
+                            Image(systemName: "wifi.slash")
+                                .font(.system(size: 8))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(bluetoothManager.mugs) { m in
+                                let isSelected = appState.selectedMugId == m.id
+                                Button(action: { appState.selectedMugId = m.id }) {
+                                    HStack(spacing: 5) {
+                                        Text(((appState.shouldShowSnowfall && m.id == mug.id) ? "☃️ " : "") + m.displayName)
+                                            .font(.caption)
+                                            .lineLimit(1)
+                                        if m.connectionState != .connected {
+                                            Image(systemName: "wifi.slash")
+                                                .font(.system(size: 8))
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                    .font(.caption)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 6)
+                                            .fill(isSelected ? Color.black.opacity(0.35) : Color.black.opacity(0.12))
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 6)
+                                            .stroke(Color.white.opacity(isSelected ? 0.25 : 0.0), lineWidth: 1)
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+
+                Spacer(minLength: 8)
+
                 BatteryView(
                     display: .both,
-                    batteryLevel: emberMug.batteryLevel,
-                    isCharging: emberMug.isCharging,
+                    batteryLevel: mug.batteryLevel,
+                    isCharging: mug.isCharging,
                     textFont: .caption
                 )
                 Button(action: {
@@ -50,13 +95,21 @@ struct MugControlView: View {
                 Spacer()
 
                 VStack {
-                    Text(
-                        emberMug.liquidState == LiquidState.empty
-                            ? "Empty"
-                            : getFormattedTemperature(emberMug.currentTemp, unit: emberMug.temperatureUnit)
-                    ).font(.largeTitle)
+                    if mug.connectionState != .connected {
+                        Text(statusLabel)
+                            .font(.title3)
+                        Text(mug.displayName)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text(
+                            mug.liquidState == LiquidState.empty
+                                ? "Empty"
+                                : getFormattedTemperature(mug.currentTemp, unit: appState.effectiveTemperatureUnit(from: bluetoothManager.mugs))
+                        ).font(.largeTitle)
 
-                    Text("Target: \(getFormattedTemperature(emberMug.targetTemp, unit: emberMug.temperatureUnit))")
+                        Text("Target: \(getFormattedTemperature(mug.targetTemp, unit: appState.effectiveTemperatureUnit(from: bluetoothManager.mugs)))")
+                    }
                 }
 
                 Spacer()
@@ -75,18 +128,18 @@ struct MugControlView: View {
                 ForEach(appState.presets, id: \.id) { preset in
                     TemperaturePresetButton(
                         preset: preset,
-                        temperatureUnit: emberMug.temperatureUnit,
+                        temperatureUnit: appState.effectiveTemperatureUnit(from: bluetoothManager.mugs),
                         isSelected: appState.selectedPreset?.id == preset.id,
                         onSelect: {
                             appState.selectedPreset = preset
-                            emberMug.setTargetTemp(temp: $0)
+                            mug.setTargetTemp(temp: $0)
                         },
                         onLongPress: { _ in
                             if let index = appState.presets.firstIndex(where: { $0.id == preset.id }) {
                                 let updatedPreset = Preset(
                                     icon: appState.presets[index].icon,
                                     name: appState.presets[index].name,
-                                    temperature: emberMug.targetTemp
+                                    temperature: mug.targetTemp
                                 )
                                 updatedPreset.id = appState.presets[index].id
                                 appState.presets[index] = updatedPreset
@@ -142,23 +195,28 @@ struct MugControlView: View {
         .environment(\.colorScheme, .dark) // Ignore OS level light mode, UI is designed for "dark" mode
     }
 
+    private var statusLabel: String {
+        switch mug.connectionState {
+        case .connected: return "Connected"
+        case .connecting: return "Connecting..."
+        case .reConnecting: return "Reconnecting..."
+        case .disconnected: return "Disconnected"
+        }
+    }
+
     private func setTemperature(delta: Double) {
         appState.selectedPreset = nil
 
-        let nextTemp = round((self.emberMug.targetTemp + delta) * 2) / 2
-        self.emberMug.setTargetTemp(temp: nextTemp)
-    }
-
-    private func emptyBackgroundGradient() -> [Color] {
-        return [getColor(212, 212, 212), getColor(69, 69, 69)]
+        let nextTemp = round((self.mug.targetTemp + delta) * 2) / 2
+        self.mug.setTargetTemp(temp: nextTemp)
     }
 
     private func getBackgroundGradientForMugState() -> [Color] {
-        if (emberMug.liquidState == LiquidState.empty) {
+        if (mug.liquidState == LiquidState.empty || mug.connectionState != .connected) {
             return [getColor(212, 212, 212), getColor(69, 69, 69)]
         }
 
-        let currentTemp = emberMug.currentTemp
+        let currentTemp = mug.currentTemp
 
         var val = 0.0
         if (currentTemp <= 50) {

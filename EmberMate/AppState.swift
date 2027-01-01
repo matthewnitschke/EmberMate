@@ -45,6 +45,53 @@ class AppState: ObservableObject {
     @Published var availableUpdate: String?
     @Published var selectedSettingsTab: String = "general"
     
+    @Published var selectedMugId: UUID?
+
+    @AppStorage("temperatureUnit") private var temperatureUnitRaw: Int = TemperatureUnit.celcius.rawValue
+    @AppStorage("hasTemperatureUnitSetting") private var hasTemperatureUnitSetting: Bool = false
+
+    var temperatureUnit: TemperatureUnit {
+        get { TemperatureUnit(rawValue: temperatureUnitRaw) ?? .celcius }
+        set {
+            objectWillChange.send()
+            temperatureUnitRaw = newValue.rawValue
+            hasTemperatureUnitSetting = true
+        }
+    }
+
+    func effectiveTemperatureUnit(from mugs: [EmberMug]) -> TemperatureUnit {
+        if hasTemperatureUnitSetting {
+            return temperatureUnit
+        }
+        if let firstConnected = mugs.first(where: { $0.connectionState == .connected }) {
+            return firstConnected.temperatureUnit
+        }
+        if let first = mugs.first {
+            return first.temperatureUnit
+        }
+        return .celcius
+    }
+
+    func saveLocalNickname(_ nickname: String, for mug: EmberMug) {
+        let trimmed = String(nickname.prefix(16))
+        let key = "mugNickname_\(mug.id.uuidString)"
+        if trimmed.isEmpty {
+            UserDefaults.standard.removeObject(forKey: key)
+            mug.localNickname = ""
+            if let onDeviceName = mug.onDeviceName, !onDeviceName.isEmpty {
+                mug.deviceName = onDeviceName
+            } else if let peripheralName = mug.peripheral?.name, !peripheralName.isEmpty {
+                mug.deviceName = peripheralName
+            } else {
+                mug.deviceName = "Ember Mug"
+            }
+        } else {
+            UserDefaults.standard.set(trimmed, forKey: key)
+            mug.localNickname = trimmed
+            mug.deviceName = trimmed
+        }
+    }
+
     // Seasonal snowfall. Only shown during December
     @AppStorage("christmasModeEnabled") var christmasModeEnabled: Bool = true
 

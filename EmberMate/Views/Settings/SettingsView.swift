@@ -10,6 +10,7 @@ import SwiftUI
 import AppKit
 import LaunchAtLogin
 import UserNotifications
+import CoreBluetooth
 
 struct SettingsView: View {
     @EnvironmentObject private var appState: AppState
@@ -19,6 +20,9 @@ struct SettingsView: View {
             GeneralSettingsView()
                 .tabItem { Label("General", systemImage: "gear") }
                 .tag("general")
+            MugsSettingsView()
+                .tabItem { Label("Mugs", systemImage: "mug.fill") }
+                .tag("mugs")
             PresetsSettingsView()
                 .tabItem { Label("Presets", systemImage: "square.and.arrow.down") }
                 .tag("presets")
@@ -31,7 +35,6 @@ struct SettingsView: View {
 }
 
 struct GeneralSettingsView: View {
-    @EnvironmentObject private var emberMug: EmberMug
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var bluetoothManager: BluetoothManager
     
@@ -40,38 +43,15 @@ struct GeneralSettingsView: View {
     var body: some View {
         Form {
             Section {
-                HStack {
-                    if (bluetoothManager.state == .disconnected) {
-                        Image(systemName: "mug")
-                            .font(.largeTitle)
-                        Text("No Device Connected")
-                    } else {
-                        Image(systemName: "mug.fill")
-                            .font(.largeTitle)
-                        VStack(alignment: .leading) {
-                            Text(emberMug.peripheral?.name ?? "Unknown Device")
-                            BatteryView(
-                                display: .both,
-                                batteryLevel: emberMug.batteryLevel,
-                                isCharging: emberMug.isCharging
-                            ).foregroundColor(.gray)
-                        }
-                        Spacer()
-                        Button("Disconnect") {
-                            bluetoothManager.disconnect()
-                        }
-                    }
-                }
-                
-                if (bluetoothManager.state == .connected) {
-                    Picker("Measurement Unit", selection: $emberMug.temperatureUnit) {
-                        Text("℉").tag(TemperatureUnit.fahrenheit)
-                        Text("℃").tag(TemperatureUnit.celcius)
-                    }
-                    ColorPicker("LED Color", selection: $emberMug.color)
+                Picker("Temperature Unit", selection: Binding(
+                    get: { appState.effectiveTemperatureUnit(from: bluetoothManager.mugs) },
+                    set: { appState.temperatureUnit = $0 }
+                )) {
+                    Text("℉").tag(TemperatureUnit.fahrenheit)
+                    Text("℃").tag(TemperatureUnit.celcius)
                 }
             }
-            
+
             Section {
                 if appState.notificationsDisabled {
                     LabeledContent {
@@ -130,7 +110,11 @@ struct GeneralSettingsView: View {
 
 struct PresetsSettingsView: View {
     @EnvironmentObject private var appState: AppState
-    @EnvironmentObject private var emberMug: EmberMug
+    @EnvironmentObject private var bluetoothManager: BluetoothManager
+
+    private var displayUnit: TemperatureUnit {
+        appState.effectiveTemperatureUnit(from: bluetoothManager.mugs)
+    }
 
     var body: some View {
         Form {
@@ -138,6 +122,7 @@ struct PresetsSettingsView: View {
                 ForEach($appState.presets, id: \.id) { preset in
                     PresetEntry(
                         preset: preset,
+                        temperatureUnit: displayUnit,
                         onDelete: { appState.presets.removeAll(where: { $0.id == preset.id }) }
                     )
                 }
@@ -281,4 +266,219 @@ extension URL {
             .init(name: "id", value: bundleId)
         ])
     }()
+}
+
+struct MugsSettingsView: View {
+    @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var bluetoothManager: BluetoothManager
+
+    @State private var selectedPeripheral: CBPeripheral?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text("Your Mugs")
+                .font(.headline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal)
+                .padding(.top)
+            
+            if bluetoothManager.mugs.isEmpty {
+                Text("No mugs added yet.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+            } else {
+                List {
+                    ForEach(bluetoothManager.mugs) { mug in
+                        MugSettingsRow(
+                            mug: mug,
+                            onConnect: { bluetoothManager.connect(mug: mug) },
+                            onDisconnect: {
+                                if appState.selectedMugId == mug.id {
+                                    appState.selectedMugId = nil
+                                }
+                                bluetoothManager.forgetMug(mug)
+                            }
+                        )
+                    }
+                    .onMove { source, destination in
+                        bluetoothManager.reorderMugs(from: source, to: destination)
+                    }
+                }
+                .listStyle(.inset)
+            }
+            
+            Divider()
+                .padding(.vertical)
+            
+            
+            HStack {
+                Text("Add Mug")
+                    .font(.headline)
+                Spacer()
+                if bluetoothManager.discoveredPeripherals.isEmpty {
+                    HStack(spacing: 8) {
+                        Text("Searching...")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        ProgressView().scaleEffect(0.6).frame(height: 10)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal)
+            .padding(.bottom)
+            
+            VStack(alignment: .leading, spacing: 8) {
+                if !bluetoothManager.discoveredPeripherals.isEmpty {
+                    ForEach(bluetoothManager.discoveredPeripherals, id: \.self) { peripheral in
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(peripheral.name ?? "Unknown Device")
+                                Text(peripheral.identifier.uuidString)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer()
+                            if selectedPeripheral == peripheral {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Button("Add") {
+                                    selectedPeripheral = peripheral
+                                    bluetoothManager.addMug(peripheral: peripheral)
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                                        if selectedPeripheral == peripheral { selectedPeripheral = nil }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                
+                Text("Put the mug in pairing mode (hold the power button) if it does not appear.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 8)
+            }
+            .padding(.horizontal)
+            .padding(.bottom)
+        }
+        .onAppear {
+            bluetoothManager.startScanning()
+        }
+    }
+}
+
+final class MugColorPanelController: NSObject {
+    weak var mug: EmberMug?
+
+    func show(for mug: EmberMug) {
+        self.mug = mug
+        let panel = NSColorPanel.shared
+        panel.setTarget(self)
+        panel.setAction(#selector(colorChanged(_:)))
+        panel.isContinuous = true
+        panel.showsAlpha = false
+        panel.color = NSColor(mug.color)
+        panel.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc func colorChanged(_ sender: NSColorPanel) {
+        guard let mug else { return }
+        let newColor = Color(nsColor: sender.color)
+        mug.color = newColor
+        mug.setColor(newColor)
+    }
+}
+
+struct MugSettingsRow: View {
+    @ObservedObject var mug: EmberMug
+    @EnvironmentObject private var appState: AppState
+    let onConnect: () -> Void
+    let onDisconnect: () -> Void
+
+    @State private var nameDraft: String = ""
+    @State private var colorPanelController = MugColorPanelController()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top) {
+                Image(systemName: "line.3.horizontal")
+                    .foregroundStyle(.secondary)
+                    .font(.system(size: 10, weight: .regular))
+                    .frame(width: 12, height: 12)
+                    .padding(.top, 9)
+                
+                Button(action: {
+                    colorPanelController.show(for: mug)
+                }) {
+                    Circle()
+                        .fill(mug.color)
+                        .frame(width: 10, height: 10)
+                        .overlay(Circle().stroke(Color.secondary.opacity(0.4), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 9)
+                .help("Change mug color")
+
+                VStack(alignment: .leading, spacing: 2) {
+                    TextField("Name", text: $nameDraft)
+                        .labelsHidden()
+                        .onSubmit { saveName() }
+                    Text(statusText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                if mug.connectionState == .connected {
+                    Button("Disconnect", action: onDisconnect)
+                } else {
+                    Button("Connect", action: onConnect)
+                }
+            }
+            .disabled(mug.connectionState != .connected && mug.connectionState != .disconnected && mug.connectionState != .reConnecting && mug.connectionState != .connecting)
+        }
+        .padding(.vertical, 4)
+        .onAppear { nameDraft = currentName() }
+        .onChange(of: mug.id) { _ in nameDraft = currentName() }
+        .onChange(of: mug.onDeviceName) { _ in
+            // Only auto-update draft if user hasn't typed a custom local nickname.
+            if mug.localNickname.isEmpty {
+                nameDraft = currentName()
+            }
+        }
+        .onDisappear { saveName() }
+    }
+
+    private func currentName() -> String {
+        if !mug.localNickname.isEmpty { return mug.localNickname }
+        return mug.onDeviceName ?? mug.deviceName
+    }
+
+    private func saveName() {
+        let trimmed = nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let current = currentName().trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed != current else { return }
+        appState.saveLocalNickname(trimmed, for: mug)
+        mug.setMugName(trimmed)
+        nameDraft = trimmed
+    }
+
+    private var statusText: String {
+        let base: String
+        switch mug.connectionState {
+        case .connected:
+            base = "Connected"
+        case .connecting:
+            base = "Connecting..."
+        case .reConnecting:
+            base = "Reconnecting..."
+        case .disconnected:
+            base = "Disconnected"
+        }
+
+        return base
+    }
 }

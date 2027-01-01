@@ -18,6 +18,7 @@ struct PresetEntry: View {
     ]
     
     @Binding var preset: Preset
+    var temperatureUnit: TemperatureUnit
     var onDelete: () -> Void
     
     var body: some View {
@@ -29,7 +30,7 @@ struct PresetEntry: View {
             TextField("Name", text: $preset.name)
                 .labelsHidden()
 
-            TemperatureInput(value: $preset.temperature)
+            TemperatureInput(temperatureUnit: temperatureUnit, value: $preset.temperature)
 
             Picker(
                 selection: $preset.icon,
